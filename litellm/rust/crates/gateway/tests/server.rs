@@ -161,8 +161,15 @@ async fn authenticates_before_serving_mounted_inference_routes(
         assert!(!text.contains("gateway-key"));
         assert!(!text.contains("unconfigured-model"));
         assert_eq!(unauthorized.is_some(), status == 401);
-        if let Some(message) = unauthorized {
-            assert_eq!(text, message);
+        match (unauthorized, path) {
+            (Some(message), "/v1/messages") => {
+                let body: Value = serde_json::from_str(&text).unwrap();
+                assert_eq!(body["type"], "error");
+                assert_eq!(body["error"]["type"], "authentication_error");
+                assert_eq!(body["error"]["message"], message);
+            }
+            (Some(message), _) => assert_eq!(text, message),
+            (None, _) => {}
         }
     }
 
